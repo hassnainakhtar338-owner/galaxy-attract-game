@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GALAXY ATTRACT — by M. Hassnain Akhtar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #040610;
+      font-family: 'Rajdhani', system-ui, sans-serif; color: #e2f1ff;
+    }
+    .font-orbitron { font-family: 'Orbitron', system-ui, sans-serif; }
+    canvas#gameCanvas {
+      display: block; width: 100%; height: 100%;
+      position: fixed; inset: 0; z-index: 1;
+      will-change: transform;
+    }
+    /* Zero backdrop-filter: crisp semi-transparent navy panels for 120 FPS on low-end WebViews */
+    .sci-panel {
+      background: linear-gradient(180deg, rgba(10, 24, 48, 0.92), rgba(4, 10, 24, 0.94));
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+    .hud-pill {
+      background: linear-gradient(180deg, rgba(8, 20, 40, 0.88), rgba(4, 10, 22, 0.9));
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 9999px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .lvl-badge {
+      clip-path: polygon(50% 0%, 100% 22%, 100% 72%, 50% 100%, 0% 72%, 0% 22%);
+      background: linear-gradient(180deg, #0ea5e9, #082f49);
+      border: 2px solid #7dd3fc;
+    }
+    .logo-galaxy {
+      font-family: 'Orbitron', sans-serif;
+      background: linear-gradient(180deg, #ffffff 0%, #bae6fd 35%, #38bdf8 68%, #0284c7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 #082f49);
+    }
+    .logo-attract {
+      font-family: 'Orbitron', sans-serif;
+      background: linear-gradient(180deg, #fef9c3 0%, #facc15 48%, #d97706 88%, #92400e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 #451a03);
+    }
+    .btn-play-outer {
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 50%, #b45309 100%);
+      clip-path: polygon(9% 0%, 91% 0%, 100% 50%, 91% 100%, 9% 100%, 0% 50%);
+      padding: 3px;
+      transition: transform 0.12s ease;
+    }
+    .btn-play-outer:active { transform: scale(0.96); }
+    .btn-play-inner {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 55%, #0c4a6e 100%);
+      clip-path: polygon(8.5% 0%, 91.5% 0%, 100% 50%, 91.5% 100%, 8.5% 100%, 0% 50%);
+    }
+    .nav-card {
+      background: linear-gradient(180deg, rgba(14, 38, 70, 0.92), rgba(6, 16, 34, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 12px;
+      transition: transform 0.1s ease, border-color 0.12s ease;
+    }
+    .nav-card:active { transform: scale(0.94); border-color: #7dd3fc; }
+    .scroll-thin::-webkit-scrollbar { width: 5px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.45); border-radius: 99px; }
+  </style>
+</head>
+<body>
+
+  <!-- Dedicated Hardware-Accelerated Main Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Compact FPS Counter Badge (Always accessible, zero GPU cost) -->
+  <button id="fpsBadge" onclick="toggleFps()" class="fixed top-2 right-2 z-40 px-2 py-0.5 rounded bg-slate-950/85 border border-cyan-500/40 font-orbitron text-[10px] font-bold text-emerald-300 tracking-wider">
+    120 FPS
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- SLEEK HANGAR / MAIN MENU INTERFACE                                    -->
+  <!-- ===================================================================== -->
+  <div id="menuUI" class="fixed inset-0 z-20 flex flex-col justify-between pointer-events-none">
+
+    <!-- Top Status Bar -->
+    <div class="pointer-events-auto sci-panel px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 pr-20">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="lvl-badge w-9 h-10 flex flex-col items-center justify-center shrink-0">
+          <span class="text-[7px] font-orbitron font-bold text-cyan-200 leading-none">LVL</span>
+          <span id="uiLevel" class="font-orbitron text-xs font-black text-white leading-tight">1</span>
+        </div>
+        <div class="flex flex-col w-20 sm:w-28">
+          <span id="uiLevelLabel" class="font-orbitron text-[10px] font-bold text-cyan-100 leading-tight">LEVEL 1</span>
+          <div class="h-1.5 w-full rounded bg-slate-900 border border-cyan-500/40 overflow-hidden mt-0.5">
+            <div id="uiXpBar" class="h-full bg-gradient-to-r from-cyan-400 to-sky-200" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-1 bg-slate-900/90 border border-amber-400/50 rounded-full px-2 py-0.5">
+          <span class="w-4 h-4 rounded-full bg-amber-400 flex items-center justify-center text-[10px] font-black text-slate-950">$</span>
+          <span id="uiCoins" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-200">0</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-1 bg-slate-900/90 border border-cyan-400/50 rounded-full px-2 py-0.5">
+          <span class="text-[10px] font-orbitron text-cyan-300 font-bold">BEST</span>
+          <span id="uiBest" class="font-orbitron text-xs font-bold text-white">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Title -->
+    <div class="flex flex-col items-center text-center pt-2 px-2">
+      <h1 class="logo-galaxy text-3xl sm:text-5xl font-black tracking-wider leading-none">GALAXY</h1>
+      <h2 class="logo-attract text-3xl sm:text-5xl font-black tracking-widest leading-none -mt-1">ATTRACT</h2>
+      <div class="mt-1.5 px-3 py-0.5 rounded-full bg-slate-950/85 border border-cyan-400/55">
+        <span class="font-orbitron text-[10px] sm:text-xs font-bold tracking-[0.18em] text-amber-200">
+          by M. Hassnain Akhtar
+        </span>
+      </div>
+    </div>
+
+    <!-- Live Animated Ship Showcase Spacer -->
+    <div class="flex-1 flex items-end justify-center pb-2">
+      <div class="px-3 py-0.5 rounded-full bg-slate-950/80 border border-cyan-500/40 text-[10px] font-orbitron text-cyan-200 tracking-wider">
+        SHIP: <span id="uiActiveSkinName" class="text-amber-300 font-bold">INTERCEPTOR MK-I</span>
+      </div>
+    </div>
+
+    <!-- PLAY Button + Bottom Dock (Upgrade, Ships, BG/Stage, Quality, Sound) -->
+    <div class="pointer-events-auto flex flex-col items-center gap-2.5 pb-3 px-2">
+      <button id="btnPlayMain" class="btn-play-outer w-56 sm:w-68 cursor-pointer">
+        <div class="btn-play-inner py-2.5 sm:py-3 flex items-center justify-center gap-2">
+          <span class="font-orbitron text-xl sm:text-2xl font-black tracking-[0.18em] text-amber-200">PLAY</span>
+          <span class="text-amber-300 text-xl font-black leading-none">»</span>
+        </div>
+      </button>
+
+      <div class="w-full max-w-xl grid grid-cols-5 gap-1.5 sm:gap-2">
+        <button onclick="openModal('upgrade')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">🔧</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">UPGRADE</span>
+        </button>
+        <button onclick="openModal('ships')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">🚀</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">SHIPS</span>
+        </button>
+        <button onclick="openModal('stages')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">🌌</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">BG/STAGE</span>
+        </button>
+        <button onclick="openModal('quality')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">⚡</span>
+          <span id="uiQualityLabel" class="font-orbitron text-[8px] sm:text-[10px] font-bold text-emerald-300">BALANCED</span>
+        </button>
+        <button onclick="toggleMute()" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span id="uiMuteIcon" class="text-lg sm:text-xl leading-none">🔊</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">SOUND</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MINIMAL TRANSLUCENT IN-GAME HUD PILL (Fades in when shooting starts)  -->
+  <!-- ===================================================================== -->
+  <div id="gameHud" class="pointer-events-none fixed inset-x-0 top-2 z-20 hidden flex-col items-center gap-1.5 px-2">
+    <div id="hudPill" class="hud-pill px-3.5 py-1.5 flex items-center gap-3 sm:gap-4 opacity-0 -translate-y-2">
+      <div class="flex flex-col items-center leading-none">
+        <span class="text-[8px] font-orbitron text-cyan-300 font-bold">SCORE</span>
+        <span id="hudScore" class="font-orbitron text-xs sm:text-sm font-black text-white">0</span>
+      </div>
+      <div class="flex flex-col items-center w-16 sm:w-24 leading-none">
+        <div class="w-full flex justify-between text-[8px] font-orbitron font-bold">
+          <span class="text-sky-300">XP</span>
+          <span id="hudLvl" class="text-amber-300">LVL 1</span>
+        </div>
+        <div class="w-full h-1.5 mt-0.5 rounded bg-slate-900 border border-cyan-500/40 overflow-hidden">
+          <div id="hudXpBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-300" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="flex flex-col items-center leading-none">
+        <span class="text-[8px] font-orbitron text-amber-300 font-bold">COINS</span>
+        <span id="hudCoins" class="font-orbitron text-xs sm:text-sm font-black text-amber-200">0</span>
+      </div>
+      <div class="flex flex-col items-center leading-none border-l border-cyan-500/30 pl-2.5">
+        <span class="text-[8px] font-orbitron text-emerald-300 font-bold">HP</span>
+        <span id="hudHp" class="font-orbitron text-xs sm:text-sm font-black text-emerald-200">100</span>
+      </div>
+    </div>
+
+    <!-- Minimal Boss Bar (only when boss active) -->
+    <div id="bossBarWrap" class="hidden w-56 sm:w-72 rounded-full bg-slate-950/90 border border-red-500/70 px-3 py-1">
+      <div class="flex justify-between text-[9px] font-orbitron font-bold text-red-200">
+        <span id="bossNameText">BOSS</span>
+        <span id="bossHpText">100%</span>
+      </div>
+      <div class="h-1.5 w-full rounded bg-slate-900 overflow-hidden mt-0.5">
+        <div id="bossHpFill" class="h-full bg-gradient-to-r from-red-600 to-amber-400" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal In-Game Back/Auto-Fire Buttons -->
+  <div id="gameControls" class="hidden fixed bottom-2.5 inset-x-2.5 z-20 flex justify-between pointer-events-none">
+    <button onclick="exitToHangar()" class="pointer-events-auto sci-panel rounded-lg px-3 py-1.5 font-orbitron text-[10px] font-bold text-cyan-200">
+      ← HANGAR
+    </button>
+    <button id="btnAutoFire" onclick="toggleAutoFire()" class="pointer-events-auto sci-panel rounded-lg px-3 py-1.5 font-orbitron text-[10px] font-bold text-emerald-300">
+      AUTO: ON
+    </button>
+  </div>
+
+  <!-- Modal System -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-slate-950/80">
+    <div class="sci-panel w-full max-w-md max-h-[82vh] rounded-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-2.5 border-b border-cyan-500/30 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-orbitron text-sm font-black text-cyan-200">MENU</h3>
+        <button onclick="closeModal()" class="w-7 h-7 rounded-lg bg-slate-800 border border-cyan-500/40 text-cyan-200 font-black">✕</button>
+      </div>
+      <div id="modalBody" class="p-3.5 overflow-y-auto scroll-thin space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Overlay -->
+  <div id="endOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80">
+    <div class="sci-panel w-full max-w-xs rounded-2xl p-5 text-center space-y-3">
+      <h3 id="endTitle" class="font-orbitron text-xl font-black text-amber-300">STAGE CLEAR</h3>
+      <div class="grid grid-cols-2 gap-2 text-xs font-orbitron">
+        <div class="bg-slate-900/90 border border-cyan-500/30 rounded-lg p-2">
+          <div class="text-[9px] text-slate-400">SCORE</div>
+          <div id="endScore" class="text-sm font-black text-white">0</div>
+        </div>
+        <div class="bg-slate-900/90 border border-amber-500/30 rounded-lg p-2">
+          <div class="text-[9px] text-slate-400">COINS</div>
+          <div id="endCoins" class="text-sm font-black text-amber-300">+0</div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="exitToHangar()" class="flex-1 py-2 rounded-lg bg-slate-800 border border-cyan-500/40 font-orbitron text-xs font-bold text-cyan-200">HANGAR</button>
+        <button onclick="startGame()" class="flex-1 py-2 rounded-lg bg-amber-400 font-orbitron text-xs font-black text-slate-950">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. PRESETS, SKINS & STAGES
+  // =========================================================================
+  const QUALITY_PRESETS = {
+    Low:      { dpr: 1.0,  stars: 42,  particles: 6,  glowSprite: false, nebula: true,  label: 'LOW' },
+    Balanced: { dpr: 1.0,  stars: 72,  particles: 10, glowSprite: true,  nebula: true,  label: 'BALANCED' },
+    High:     { dpr: 1.25, stars: 110, particles: 14, glowSprite: true,  nebula: true,  label: 'HIGH' },
+    Ultra:    { dpr: 1.5,  stars: 150, particles: 18, glowSprite: true,  nebula: true,  label: 'ULTRA' }
+  };
+
+  const SKINS = [
+    { id: 'interceptor', name: 'Interceptor Mk-I', cost: 0,    hull: '#e2e8f0', wing: '#0284c7', trim: '#fbbf24', cockpit: '#38bdf8', thruster: '#38bdf8', beam: '#38bdf8' },
+    { id: 'crimson',     name: 'Crimson Viper',    cost: 450,  hull: '#f87171', wing: '#991b1b', trim: '#fde047', cockpit: '#fef08a', thruster: '#f97316', beam: '#fb7185' },
+    { id: 'solar',       name: 'Solar Phoenix',    cost: 900,  hull: '#fef3c7', wing: '#ea580c', trim: '#facc15', cockpit: '#ffffff', thruster: '#fbbf24', beam: '#fb923c' },
+    { id: 'phantom',     name: 'Phantom Stealth',  cost: 1500, hull: '#475569', wing: '#0f172a', trim: '#10b981', cockpit: '#34d399', thruster: '#10b981', beam: '#34d399' },
+    { id: 'nova',        name: 'Neon Nova',        cost: 2200, hull: '#ddd6fe', wing: '#6d28d9', trim: '#22d3ee', cockpit: '#f0abfc', thruster: '#a855f7', beam: '#22d3ee' }
+  ];
+
+  const STAGES = [
+    { id: 0, name: 'Deep Nebula',       boss: 'IRON SENTINEL',    goal: 18, bossHp: 460,  reward: 250, top: '#050312', bot: '#120829', n1: 'rgba(147,51,234,0.28)', n2: 'rgba(56,189,248,0.20)', planet: '#7c3aed', grid: false },
+    { id: 1, name: 'Emerald Galaxy',    boss: 'FROST REAVER',     goal: 24, bossHp: 680,  reward: 400, top: '#031114', bot: '#052226', n1: 'rgba(16,185,129,0.26)', n2: 'rgba(45,212,191,0.18)', planet: '#10b981', grid: false },
+    { id: 2, name: 'Crimson Supernova', boss: 'DEVASTATOR MK-IV', goal: 28, bossHp: 920,  reward: 600, top: '#140407', bot: '#26090d', n1: 'rgba(239,68,68,0.28)',  n2: 'rgba(245,158,11,0.20)', planet: '#ef4444', grid: false },
+    { id: 3, name: 'Cyber Void',        boss: 'OMEGA SOVEREIGN',  goal: 34, bossHp: 1200, reward: 900, top: '#04071a', bot: '#0b1130', n1: 'rgba(56,189,248,0.22)', n2: 'rgba(99,102,241,0.24)', planet: '#38bdf8', grid: true }
+  ];
+
+  // =========================================================================
+  // 2. SAVE PERSISTENCE
+  // =========================================================================
+  const SAVE_KEY = 'galaxy_attract_120fps_v1';
+  const defaultSave = {
+    level: 1, xp: 0, coins: 350, bestScore: 0,
+    unlockedSkins: ['interceptor'], activeSkin: 'interceptor',
+    activeStage: 0, quality: 'Balanced',
+    muted: false, autoFire: true, showFps: true,
+    upgrades: { power: 1, fireRate: 1, speed: 1, hp: 1 }
+  };
+  let save = { ...defaultSave };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      save = { ...defaultSave, ...p, upgrades: { ...defaultSave.upgrades, ...(p.upgrades || {}) } };
+    }
+  } catch (e) {}
+  const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+
+  const getQuality = () => QUALITY_PRESETS[save.quality] || QUALITY_PRESETS.Balanced;
+  const getSkin = () => SKINS.find(s => s.id === save.activeSkin) || SKINS[0];
+  const getStage = () => STAGES[save.activeStage] || STAGES[0];
+
+  // =========================================================================
+  // 3. PROCEDURAL WEB AUDIO (Zero external assets)
+  // =========================================================================
+  class SoundFX {
+    constructor() { this.ctx = null; }
+    ensure() {
+      if (save.muted) return false;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return !!this.ctx;
+    }
+    tone(f1, f2, d, type, v) {
+      if (!this.ensure()) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d);
+    }
+    laser()   { this.tone(920, 260, 0.06, 'sawtooth', 0.025); }
+    hit()     { this.tone(240, 120, 0.04, 'square', 0.02); }
+    explode() { this.tone(150, 32, 0.22, 'sawtooth', 0.08); }
+    coin()    { this.tone(880, 1320, 0.08, 'sine', 0.05); }
+    levelUp() { this.tone(440, 880, 0.14, 'triangle', 0.07); setTimeout(() => this.tone(660, 1320, 0.18, 'triangle', 0.07), 90); }
+    click()   { this.tone(680, 920, 0.04, 'triangle', 0.04); }
+  }
+  const sfx = new SoundFX();
+
+  // =========================================================================
+  // 4. CANVAS SETUP & OFFSCREEN CACHES (ZERO ctx.shadowBlur!)
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+
+  // Cached background canvas (re-rendered ONLY on resize or stage change)
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d', { alpha: false });
+
+  // Pre-baked radial glow sprites (replaces expensive shadowBlur)
+  function createGlowSprite(color, size) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const gctx = c.getContext('2d');
+    const r = size / 2;
+    const grad = gctx.createRadialGradient(r, r, 1, r, r, r);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, size, size);
+    return c;
+  }
+  const glowCyan   = createGlowSprite('rgba(56,189,248,0.55)', 64);
+  const glowAmber  = createGlowSprite('rgba(251,191,36,0.55)', 64);
+  const glowOrange = createGlowSprite('rgba(249,115,22,0.65)', 64);
+  const glowRed    = createGlowSprite('rgba(239,68,68,0.60)', 80);
+
+  let W = window.innerWidth, H = window.innerHeight, DPR = 1;
+  let stars = [];
+
+  function rebuildBackgroundCache() {
+    const st = getStage();
+    const q = getQuality();
+    bgCanvas.width = Math.max(1, W);
+    bgCanvas.height = Math.max(1, H);
+
+    const g = bgCtx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, st.top);
+    g.addColorStop(1, st.bot);
+    bgCtx.fillStyle = g;
+    bgCtx.fillRect(0, 0, W, H);
+
+    if (q.nebula) {
+      const drawNeb = (x, y, r, col) => {
+        const rg = bgCtx.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, col);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.fillStyle = rg;
+        bgCtx.beginPath(); bgCtx.arc(x, y, r, 0, Math.PI * 2); bgCtx.fill();
+      };
+      drawNeb(W * 0.22, H * 0.3, Math.max(W, H) * 0.45, st.n1);
+      drawNeb(W * 0.8, H * 0.62, Math.max(W, H) * 0.42, st.n2);
+    }
+
+    if (st.grid) {
+      bgCtx.strokeStyle = 'rgba(56,189,248,0.11)';
+      bgCtx.lineWidth = 1;
+      for (let x = 0; x < W; x += 64) { bgCtx.beginPath(); bgCtx.moveTo(x, 0); bgCtx.lineTo(x, H); bgCtx.stroke(); }
+      for (let y = 0; y < H; y += 64) { bgCtx.beginPath(); bgCtx.moveTo(0, y); bgCtx.lineTo(W, y); bgCtx.stroke(); }
+    }
+
+    // Ringed planet baked directly into background cache
+    const px = W * 0.14, py = H * 0.22, pr = Math.min(W, H) * 0.06;
+    bgCtx.save();
+    bgCtx.translate(px, py);
+    bgCtx.strokeStyle = 'rgba(226,232,240,0.28)';
+    bgCtx.lineWidth = 4;
+    bgCtx.beginPath(); bgCtx.ellipse(0, 0, pr * 2.0, pr * 0.45, -0.35, 0, Math.PI * 2); bgCtx.stroke();
+    const pg = bgCtx.createRadialGradient(-pr * 0.3, -pr * 0.3, 2, 0, 0, pr);
+    pg.addColorStop(0, st.planet);
+    pg.addColorStop(1, '#0b1120');
+    bgCtx.fillStyle = pg;
+    bgCtx.beginPath(); bgCtx.arc(0, 0, pr, 0, Math.PI * 2); bgCtx.fill();
+    bgCtx.restore();
+  }
+
+  function initStars() {
+    const count = getQuality().stars;
+    stars = new Array(count);
+    for (let i = 0; i < count; i++) {
+      stars[i] = {
+        x: Math.random() * W,
+        y: Math.random() * H,
+        s: 28 + Math.random() * 82,
+        r: Math.random() < 0.78 ? 1.2 : 2.1,
+        a: 0.35 + Math.random() * 0.65
+      };
+    }
+  }
+
+  function resize() {
+    const q = getQuality();
+    DPR = Math.min(window.devicePixelRatio || 1, q.dpr);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    rebuildBackgroundCache();
+    initStars();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // =========================================================================
+  // 5. FIXED-SIZE OBJECT POOLS (Swap-and-Pop, Zero GC Stutter!)
+  // =========================================================================
+  const MAX_BULLETS = 80;
+  const MAX_EBULLETS = 70;
+  const MAX_ENEMIES = 28;
+  const MAX_PARTICLES = 90;
+  const MAX_COINS = 32;
+  const MAX_TEXTS = 18;
+
+  const bullets = [];
+  const eBullets = [];
+  const enemies = [];
+  const particles = [];
+  const coins = [];
+  const texts = [];
+
+  function removeAt(arr, i) {
+    arr[i] = arr[arr.length - 1];
+    arr.pop();
+  }
+
+  // =========================================================================
+  // 6. GAME STATE & INPUT
+  // =========================================================================
+  let gameState = 'menu'; // menu | playing
+  let hasShot = false;
+  let score = 0, runCoins = 0, kills = 0, time = 0;
+  let spawnTimer = 0.6, bossSpawned = false, boss = null;
+  let player = { x: W / 2, y: H - 110, hp: 100, maxHp: 100, fireCd: 0, invuln: 0 };
+
+  const keys = {};
+  window.addEventListener('keydown', e => { keys[e.code] = true; });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  let dragging = false, targetX = W / 2, targetY = H - 110;
+  canvas.addEventListener('pointerdown', e => {
+    if (gameState !== 'playing') return;
+    dragging = true; targetX = e.clientX; targetY = e.clientY;
+    sfx.ensure();
+  });
+  window.addEventListener('pointermove', e => {
+    if (dragging && gameState === 'playing') { targetX = e.clientX; targetY = e.clientY; }
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  // =========================================================================
+  // 7. UI SYNC & MODALS
+  // =========================================================================
+  function syncUI() {
+    document.getElementById('uiLevel').textContent = save.level;
+    document.getElementById('uiLevelLabel').textContent = `LEVEL ${save.level}`;
+    document.getElementById('uiXpBar').style.width = `${save.xp}%`;
+    document.getElementById('uiCoins').textContent = save.coins.toLocaleString();
+    document.getElementById('uiBest').textContent = save.bestScore.toLocaleString();
+    document.getElementById('uiActiveSkinName').textContent = getSkin().name.toUpperCase();
+    document.getElementById('uiQualityLabel').textContent = getQuality().label;
+    document.getElementById('uiMuteIcon').textContent = save.muted ? '🔇' : '🔊';
+    document.getElementById('btnAutoFire').textContent = `AUTO: ${save.autoFire ? 'ON' : 'OFF'}`;
+    document.getElementById('fpsBadge').style.display = save.showFps ? 'block' : 'none';
+  }
+  syncUI();
+
+  window.toggleMute = () => { save.muted = !save.muted; persist(); syncUI(); sfx.click(); };
+  window.toggleAutoFire = () => { save.autoFire = !save.autoFire; persist(); syncUI(); sfx.click(); };
+  window.toggleFps = () => { save.showFps = !save.showFps; persist(); syncUI(); };
+  window.closeModal = () => { sfx.click(); document.getElementById('modalBackdrop').classList.add('hidden'); };
+
+  window.openModal = (type) => {
+    sfx.click();
+    const title = document.getElementById('modalTitle');
+    const body = document.getElementById('modalBody');
+    body.innerHTML = '';
+
+    if (type === 'upgrade') {
+      title.textContent = 'UPGRADES';
+      [
+        ['power',    'Firepower (DMG)',  180],
+        ['fireRate', 'Fire Rate',        220],
+        ['speed',    'Ship Speed',       160],
+        ['hp',       'Hull Integrity',   200]
+      ].forEach(([k, label, base]) => {
+        const lvl = save.upgrades[k] || 1;
+        const cost = lvl * base;
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 flex items-center justify-between';
+        row.innerHTML = `
+          <div><div class="font-orbitron text-xs font-bold text-white">${label}</div><div class="text-[11px] text-cyan-300 font-bold">LVL ${lvl} / 10</div></div>
+          <button class="px-3 py-1.5 rounded-lg font-orbitron text-[10px] font-black ${lvl >= 10 ? 'bg-slate-700 text-slate-400' : 'bg-amber-400 text-slate-950'}">${lvl >= 10 ? 'MAX' : `${cost} $`}</button>`;
+        row.querySelector('button').onclick = () => {
+          if (lvl < 10 && save.coins >= cost) {
+            save.coins -= cost; save.upgrades[k] = lvl + 1;
+            sfx.levelUp(); persist(); syncUI(); openModal('upgrade');
+          }
+        };
+        body.appendChild(row);
+      });
+    } else if (type === 'ships') {
+      title.textContent = 'SELECT SHIP SKIN';
+      SKINS.forEach(s => {
+        const owned = save.unlockedSkins.includes(s.id);
+        const active = save.activeSkin === s.id;
+        const btn = document.createElement('button');
+        btn.className = `w-full p-2.5 rounded-xl border flex items-center justify-between ${active ? 'bg-cyan-500/20 border-cyan-300' : 'bg-slate-900/90 border-slate-700'}`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full border border-white/70" style="background:linear-gradient(135deg,${s.hull},${s.wing})"></span>
+            <div class="text-left"><div class="font-orbitron text-xs font-bold text-white">${s.name}</div><div class="text-[10px] font-orbitron ${active ? 'text-cyan-300' : (owned ? 'text-emerald-300' : 'text-amber-300')}">${active ? 'EQUIPPED' : (owned ? 'TAP TO EQUIP' : `${s.cost} $`)}</div></div>
+          </div>`;
+        btn.onclick = () => {
+          if (owned) { save.activeSkin = s.id; sfx.coin(); }
+          else if (save.coins >= s.cost) { save.coins -= s.cost; save.unlockedSkins.push(s.id); save.activeSkin = s.id; sfx.levelUp(); }
+          persist(); syncUI(); openModal('ships');
+        };
+        body.appendChild(btn);
+      });
+    } else if (type === 'stages') {
+      title.textContent = 'BACKGROUNDS & STAGES';
+      STAGES.forEach(st => {
+        const active = save.activeStage === st.id;
+        const btn = document.createElement('button');
+        btn.className = `w-full p-2.5 rounded-xl border text-left ${active ? 'bg-cyan-500/20 border-cyan-300' : 'bg-slate-900/90 border-slate-700'}`;
+        btn.innerHTML = `<div class="flex justify-between font-orbitron text-xs font-bold"><span class="text-white">${st.name}</span><span class="text-amber-300">+${st.reward}$</span></div><div class="text-[11px] text-slate-300">Goal: ${st.goal} kills • Boss: ${st.boss}</div>`;
+        btn.onclick = () => {
+          save.activeStage = st.id; persist(); rebuildBackgroundCache();
+          closeModal(); sfx.coin();
+        };
+        body.appendChild(btn);
+      });
+    } else if (type === 'quality') {
+      title.textContent = 'GRAPHICS QUALITY (120 FPS)';
+      Object.keys(QUALITY_PRESETS).forEach(q => {
+        const preset = QUALITY_PRESETS[q];
+        const active = save.quality === q;
+        const btn = document.createElement('button');
+        btn.className = `w-full p-2.5 rounded-xl border flex justify-between items-center ${active ? 'bg-emerald-500/20 border-emerald-300' : 'bg-slate-900/90 border-slate-700'}`;
+        btn.innerHTML = `<span class="font-orbitron text-xs font-bold text-white">${preset.label}</span><span class="text-[10px] font-orbitron text-cyan-200">DPR ${preset.dpr} • ${preset.stars}★</span>`;
+        btn.onclick = () => { save.quality = q; persist(); resize(); syncUI(); openModal('quality'); };
+        body.appendChild(btn);
+      });
+      const fpsBtn = document.createElement('button');
+      fpsBtn.className = 'w-full mt-2 p-2 rounded-xl bg-slate-800 border border-cyan-500/40 font-orbitron text-[11px] font-bold text-cyan-200';
+      fpsBtn.textContent = save.showFps ? 'HIDE FPS COUNTER' : 'SHOW FPS COUNTER';
+      fpsBtn.onclick = () => { toggleFps(); openModal('quality'); };
+      body.appendChild(fpsBtn);
+    }
+
+    document.getElementById('modalBackdrop').classList.remove('hidden');
+  };
+
+  document.getElementById('btnPlayMain').onclick = () => startGame();
+
+  window.startGame = () => {
+    sfx.ensure();
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('menuUI').classList.add('hidden');
+    document.getElementById('gameHud').classList.remove('hidden');
+    document.getElementById('gameHud').style.display = 'flex';
+    document.getElementById('gameControls').classList.remove('hidden');
+    document.getElementById('bossBarWrap').classList.add('hidden');
+
+    const pill = document.getElementById('hudPill');
+    pill.style.opacity = '0';
+    pill.style.transform = 'translateY(-8px)';
+
+    bullets.length = 0; eBullets.length = 0; enemies.length = 0;
+    particles.length = 0; coins.length = 0; texts.length = 0;
+    score = 0; runCoins = 0; kills = 0; hasShot = false;
+    spawnTimer = 0.5; bossSpawned = false; boss = null;
+
+    const maxHp = 100 + (save.upgrades.hp - 1) * 20;
+    player = { x: W / 2, y: H - Math.min(115, H * 0.16), hp: maxHp, maxHp, fireCd: 0, invuln: 1.0 };
+    targetX = player.x; targetY = player.y;
+    gameState = 'playing';
+  };
+
+  window.exitToHangar = () => {
+    gameState = 'menu';
+    if (score > save.bestScore) save.bestScore = score;
+    persist(); syncUI();
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('gameHud').classList.add('hidden');
+    document.getElementById('gameHud').style.display = 'none';
+    document.getElementById('gameControls').classList.add('hidden');
+    document.getElementById('menuUI').classList.remove('hidden');
+  };
+
+  function finishRun(victory) {
+    gameState = 'over';
+    if (victory) {
+      const bonus = getStage().reward;
+      save.coins += bonus; runCoins += bonus;
+      save.xp += 35;
+      if (save.xp >= 100) { save.xp -= 100; save.level++; sfx.levelUp(); }
+    }
+    if (score > save.bestScore) save.bestScore = score;
+    persist(); syncUI();
+    document.getElementById('endTitle').textContent = victory ? 'STAGE CLEAR!' : 'SHIP DESTROYED';
+    document.getElementById('endTitle').className = `font-orbitron text-xl font-black ${victory ? 'text-emerald-300' : 'text-red-400'}`;
+    document.getElementById('endScore').textContent = score.toLocaleString();
+    document.getElementById('endCoins').textContent = `+${runCoins.toLocaleString()}`;
+    document.getElementById('endOverlay').classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // 8. RENDER HELPERS (Fast paths, zero shadowBlur)
+  // =========================================================================
+  function drawShip(x, y, scale, skin, t, tilt, showcase) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    if (tilt) ctx.rotate(tilt);
+
+    const glow = getQuality().glowSprite;
+    const fl = 18 + Math.sin(t * 28) * 6;
+
+    // Thruster glow sprite
+    if (glow) ctx.drawImage(glowCyan, -24, 14, 48, 36);
+    ctx.fillStyle = skin.thruster;
+    ctx.beginPath(); ctx.moveTo(-15, 20); ctx.lineTo(-7, 20); ctx.lineTo(-11, 20 + fl); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(7, 20); ctx.lineTo(15, 20); ctx.lineTo(11, 20 + fl); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(-13, 20); ctx.lineTo(-9, 20); ctx.lineTo(-11, 20 + fl * 0.55); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, 20); ctx.lineTo(13, 20); ctx.lineTo(11, 20 + fl * 0.55); ctx.closePath(); ctx.fill();
+
+    // Swept wings
+    ctx.fillStyle = skin.wing;
+    ctx.strokeStyle = skin.trim;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -14); ctx.lineTo(42, 16); ctx.lineTo(38, 23); ctx.lineTo(12, 18);
+    ctx.lineTo(-12, 18); ctx.lineTo(-38, 23); ctx.lineTo(-42, 16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Hull body
+    ctx.fillStyle = skin.hull;
+    ctx.beginPath();
+    ctx.moveTo(0, -38); ctx.lineTo(12, -10); ctx.lineTo(15, 18); ctx.lineTo(7, 25);
+    ctx.lineTo(-7, 25); ctx.lineTo(-15, 18); ctx.lineTo(-12, -10);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Trim stripe
+    ctx.fillStyle = skin.trim;
+    ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(3.5, -17); ctx.lineTo(-3.5, -17); ctx.closePath(); ctx.fill();
+
+    // Cockpit
+    ctx.fillStyle = skin.cockpit;
+    ctx.beginPath(); ctx.ellipse(0, -9, 5.5, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(-1.8, -12, 1.8, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (showcase) {
+      const p = 0.55 + 0.45 * Math.sin(t * 7);
+      ctx.globalAlpha = p;
+      ctx.fillStyle = skin.thruster;
+      ctx.beginPath(); ctx.arc(-41, 17, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(41, 17, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function spawnExplosion(x, y, big = false) {
+    const n = Math.min(MAX_PARTICLES - particles.length, big ? 18 : getQuality().particles);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 55 + Math.random() * (big ? 210 : 140);
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0.25 + Math.random() * 0.25, maxLife: 0.5,
+        r: big ? 4 : 2.6,
+        c: i % 2 === 0 ? '#fde047' : '#fb923c'
+      });
+    }
+  }
+
+  function addText(x, y, str, col) {
+    if (texts.length >= MAX_TEXTS) return;
+    texts.push({ x, y, str, col, life: 0.7 });
+  }
+
+  function revealHudPill() {
+    if (hasShot) return;
+    hasShot = true;
+    const pill = document.getElementById('hudPill');
+    pill.style.opacity = '1';
+    pill.style.transform = 'translateY(0)';
+  }
+
+  // =========================================================================
+  // 9. UPDATE LOOP (Fixed Delta-Time, Swap-and-Pop Pools)
+  // =========================================================================
+  let hudAccum = 0;
+
+  function update(dt) {
+    time += dt;
+    const speedMul = gameState === 'playing' ? 1.55 : 0.45;
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      s.y += s.s * speedMul * dt;
+      if (s.y > H) { s.y = -3; s.x = Math.random() * W; }
+    }
+
+    if (gameState !== 'playing') return;
+
+    // Player movement
+    const pSpd = 380 + (save.upgrades.speed - 1) * 28;
+    let mx = 0, my = 0;
+    if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
+    if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
+    if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
+    if (keys['ArrowDown'] || keys['KeyS']) my += 1;
+
+    if (dragging) {
+      player.x += (targetX - player.x) * Math.min(1, dt * 15);
+      player.y += (targetY - 36 - player.y) * Math.min(1, dt * 15);
+    } else if (mx || my) {
+      const l = Math.hypot(mx, my);
+      player.x += (mx / l) * pSpd * dt;
+      player.y += (my / l) * pSpd * dt;
+    }
+    player.x = Math.max(24, Math.min(W - 24, player.x));
+    player.y = Math.max(60, Math.min(H - 54, player.y));
+    if (player.invuln > 0) player.invuln -= dt;
+
+    // Shooting
+    player.fireCd -= dt;
+    const wantFire = save.autoFire || keys['Space'] || dragging;
+    const fireInterval = Math.max(0.065, 0.145 - (save.upgrades.fireRate - 1) * 0.008);
+    if (wantFire && player.fireCd <= 0 && bullets.length < MAX_BULLETS - 2) {
+      revealHudPill();
+      const dmg = 14 + (save.upgrades.power - 1) * 5;
+      const beam = getSkin().beam;
+      bullets.push({ x: player.x - 10, y: player.y - 16, vy: -820, dmg, beam });
+      bullets.push({ x: player.x + 10, y: player.y - 16, vy: -820, dmg, beam });
+      if (save.upgrades.power >= 4 && bullets.length < MAX_BULLETS) {
+        bullets.push({ x: player.x, y: player.y - 26, vy: -880, dmg: dmg + 4, beam });
+      }
+      sfx.laser();
+      player.fireCd = fireInterval;
+    }
+
+    // Spawning
+    const st = getStage();
+    if (!bossSpawned) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0 && enemies.length < MAX_ENEMIES) {
+        const heavy = Math.random() > 0.65;
+        enemies.push({
+          x: 34 + Math.random() * (W - 68), y: -32,
+          vx: (Math.random() - 0.5) * 65, vy: heavy ? 78 : 130,
+          r: heavy ? 22 : 16, hp: heavy ? 68 : 30,
+          fireCd: 1.1 + Math.random() * 1.1,
+          pts: heavy ? 400 : 180, heavy
+        });
+        spawnTimer = Math.max(0.45, 1.05 - kills * 0.015);
+      }
+      if (kills >= st.goal) {
+        bossSpawned = true;
+        boss = { name: st.boss, x: W / 2, y: -70, ty: Math.min(125, H * 0.18), vx: 105, r: 46, hp: st.bossHp, maxHp: st.bossHp, cd: 1.6 };
+        document.getElementById('bossNameText').textContent = boss.name;
+        document.getElementById('bossBarWrap').classList.remove('hidden');
+      }
+    }
+
+    // Update bullets (swap-and-pop)
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.y += b.vy * dt;
+      if (b.y < -24) { removeAt(bullets, i); continue; }
+      let hit = false;
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const en = enemies[j];
+        const dx = b.x - en.x, dy = b.y - en.y;
+        if (dx * dx + dy * dy < (en.r + 6) * (en.r + 6)) {
+          en.hp -= b.dmg; hit = true;
+          if (en.hp <= 0) {
+            kills++; score += en.pts;
+            save.xp += en.heavy ? 8 : 4;
+            if (save.xp >= 100) { save.xp -= 100; save.level++; sfx.levelUp(); addText(player.x, player.y - 30, 'LEVEL UP!', '#fde047'); }
+            spawnExplosion(en.x, en.y, en.heavy);
+            sfx.explode();
+            if (coins.length < MAX_COINS) coins.push({ x: en.x, y: en.y, vy: 95, val: en.heavy ? 30 : 12 });
+            addText(en.x, en.y, `+${en.pts}`, '#4ade80');
+            removeAt(enemies, j);
+          } else {
+            sfx.hit();
+          }
+          break;
+        }
+      }
+      if (!hit && boss) {
+        const dx = b.x - boss.x, dy = b.y - boss.y;
+        if (dx * dx + dy * dy < (boss.r + 6) * (boss.r + 6)) {
+          boss.hp -= b.dmg; hit = true;
+          if (boss.hp <= 0) {
+            spawnExplosion(boss.x, boss.y, true); sfx.explode();
+            score += 2500; boss = null;
+            finishRun(true); return;
+          }
+        }
+      }
+      if (hit) removeAt(bullets, i);
+    }
+
+    // Update enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const en = enemies[i];
+      en.x += en.vx * dt; en.y += en.vy * dt;
+      if (en.x < 26 || en.x > W - 26) en.vx *= -1;
+      en.fireCd -= dt;
+      if (en.fireCd <= 0 && en.y > 0 && eBullets.length < MAX_EBULLETS) {
+        const a = Math.atan2(player.y - en.y, player.x - en.x);
+        eBullets.push({ x: en.x, y: en.y + en.r * 0.6, vx: Math.cos(a) * 215, vy: Math.sin(a) * 215, r: 4.5 });
+        en.fireCd = en.heavy ? 1.55 : 2.1;
+      }
+      const dx = en.x - player.x, dy = en.y - player.y;
+      if (dx * dx + dy * dy < (en.r + 14) * (en.r + 14)) {
+        if (player.invuln <= 0) {
+          player.hp -= 24; player.invuln = 0.7; sfx.explode();
+          if (player.hp <= 0) { finishRun(false); return; }
+        }
+        spawnExplosion(en.x, en.y, false);
+        removeAt(enemies, i); continue;
+      }
+      if (en.y > H + 40) removeAt(enemies, i);
+    }
+
+    // Update boss
+    if (boss) {
+      if (boss.y < boss.ty) boss.y += 90 * dt;
+      else { boss.x += boss.vx * dt; if (boss.x < 70 || boss.x > W - 70) boss.vx *= -1; }
+      boss.cd -= dt;
+      if (boss.cd <= 0) {
+        for (let k = 0; k < 8 && eBullets.length < MAX_EBULLETS; k++) {
+          const a = (k / 8) * Math.PI + 0.18 + Math.sin(time) * 0.08;
+          eBullets.push({ x: boss.x, y: boss.y + 18, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, r: 6 });
+        }
+        boss.cd = 1.9;
+      }
+    }
+
+    // Update enemy bullets
+    for (let i = eBullets.length - 1; i >= 0; i--) {
+      const eb = eBullets[i];
+      eb.x += eb.vx * dt; eb.y += eb.vy * dt;
+      if (eb.y > H + 20 || eb.x < -20 || eb.x > W + 20) { removeAt(eBullets, i); continue; }
+      const dx = eb.x - player.x, dy = eb.y - player.y;
+      if (dx * dx + dy * dy < (eb.r + 12) * (eb.r + 12)) {
+        if (player.invuln <= 0) {
+          player.hp -= 16; player.invuln = 0.55; sfx.hit();
+          if (player.hp <= 0) { finishRun(false); return; }
+        }
+        removeAt(eBullets, i);
+      }
+    }
+
+    // Update coins
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      c.y += c.vy * dt;
+      const dx = c.x - player.x, dy = c.y - player.y;
+      if (dx * dx + dy * dy < 1600) {
+        save.coins += c.val; runCoins += c.val; sfx.coin();
+        removeAt(coins, i); continue;
+      }
+      if (c.y > H + 30) removeAt(coins, i);
+    }
+
+    // Update particles & floating texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) removeAt(particles, i);
+    }
+    for (let i = texts.length - 1; i >= 0; i--) {
+      const tx = texts[i];
+      tx.y -= 48 * dt; tx.life -= dt;
+      if (tx.life <= 0) removeAt(texts, i);
+    }
+
+    // Throttle DOM HUD updates to ~15Hz for zero layout thrashing
+    hudAccum += dt;
+    if (hudAccum >= 0.065) {
+      hudAccum = 0;
+      document.getElementById('hudScore').textContent = score.toLocaleString();
+      document.getElementById('hudLvl').textContent = `LVL ${save.level}`;
+      document.getElementById('hudXpBar').style.width = `${save.xp}%`;
+      document.getElementById('hudCoins').textContent = save.coins.toLocaleString();
+      document.getElementById('hudHp').textContent = Math.max(0, player.hp);
+      if (boss) {
+        const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
+        document.getElementById('bossHpText').textContent = `${pct}%`;
+        document.getElementById('bossHpFill').style.width = `${pct}%`;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 10. RENDER LOOP (Single drawImage BG + Batched Sprites)
+  // =========================================================================
+  function render() {
+    // 1. Single drawImage for cached background
+    ctx.drawImage(bgCanvas, 0, 0, W, H);
+
+    // 2. Fast starfield
+    ctx.fillStyle = '#e2f1ff';
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      ctx.globalAlpha = s.a;
+      ctx.fillRect(s.x, s.y, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+
+    // 3. Hangar showcase
+    if (gameState === 'menu') {
+      const cx = W * 0.5, cy = H * 0.51;
+      const rr = Math.min(W * 0.34, H * 0.19, 140);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.save();
+      ctx.rotate(time * 0.2);
+      ctx.strokeStyle = 'rgba(56,189,248,0.42)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-time * 0.28);
+      ctx.strokeStyle = 'rgba(125,211,252,0.5)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.arc(0, 0, rr * 0.78, i * Math.PI * 0.5 + 0.18, (i + 1) * Math.PI * 0.5 - 0.18); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+
+      drawShip(cx, cy + Math.sin(time * 2.5) * 8, Math.min(2.1, Math.max(1.3, rr / 60)), getSkin(), time, -0.32 + Math.sin(time * 1.4) * 0.07, true);
+      return;
+    }
+
+    const useGlow = getQuality().glowSprite;
+
+    // Coins
+    for (let i = 0; i < coins.length; i++) {
+      const c = coins[i];
+      if (useGlow) ctx.drawImage(glowAmber, c.x - 14, c.y - 14, 28, 28);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(c.x, c.y, 5.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Player bullets
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (useGlow) ctx.drawImage(glowCyan, b.x - 10, b.y - 16, 20, 32);
+      ctx.fillStyle = b.beam;
+      ctx.fillRect(b.x - 2, b.y - 10, 4, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(b.x - 1, b.y - 8, 2, 16);
+    }
+
+    // Enemies
+    for (let i = 0; i < enemies.length; i++) {
+      const en = enemies[i];
+      ctx.save();
+      ctx.translate(en.x, en.y);
+      ctx.fillStyle = en.heavy ? '#991b1b' : '#475569';
+      ctx.strokeStyle = en.heavy ? '#f87171' : '#a855f7';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, en.r); ctx.lineTo(-en.r, -en.r * 0.45);
+      ctx.lineTo(0, -en.r); ctx.lineTo(en.r, -en.r * 0.45);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Boss
+    if (boss) {
+      if (useGlow) ctx.drawImage(glowRed, boss.x - 68, boss.y - 68, 136, 136);
+      ctx.save();
+      ctx.translate(boss.x, boss.y);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 40); ctx.lineTo(-50, 8); ctx.lineTo(-42, -30);
+      ctx.lineTo(0, -20); ctx.lineTo(42, -30); ctx.lineTo(50, 8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(0, 4, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(0, 4, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Enemy bullets
+    for (let i = 0; i < eBullets.length; i++) {
+      const eb = eBullets[i];
+      if (useGlow) ctx.drawImage(glowOrange, eb.x - 10, eb.y - 10, 20, 20);
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Player ship
+    if (player.invuln <= 0 || Math.floor(time * 16) % 2 === 0) {
+      drawShip(player.x, player.y, 0.82, getSkin(), time, 0, false);
+    }
+
+    // Particles
+    for (let i = 0; i < particles.length; i++) {
+      const pt = particles[i];
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.c;
+      ctx.fillRect(pt.x - pt.r, pt.y - pt.r, pt.r * 2, pt.r * 2);
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating score texts
+    ctx.font = 'bold 12px Orbitron, sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < texts.length; i++) {
+      const tx = texts[i];
+      ctx.globalAlpha = Math.max(0, tx.life / 0.7);
+      ctx.fillStyle = tx.col;
+      ctx.fillText(tx.str, tx.x, tx.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // =========================================================================
+  // 11. MAIN LOOP + FPS COUNTER
+  // =========================================================================
+  let last = performance.now();
+  let fpsFrames = 0, fpsTime = 0;
+  const fpsEl = document.getElementById('fpsBadge');
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    fpsFrames++;
+    fpsTime += dt;
+    if (fpsTime >= 0.45) {
+      fpsEl.textContent = `${Math.round(fpsFrames / fpsTime)} FPS`;
+      fpsFrames = 0; fpsTime = 0;
+    }
+
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  window.onload = () => requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
