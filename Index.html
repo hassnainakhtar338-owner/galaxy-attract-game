@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GALAXY ATTRACT — by M. Hassnain Akhtar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #040610;
+      font-family: 'Rajdhani', system-ui, sans-serif; color: #e2f1ff;
+    }
+    .font-orbitron { font-family: 'Orbitron', system-ui, sans-serif; }
+    canvas#gameCanvas {
+      display: block; width: 100%; height: 100%;
+      position: fixed; inset: 0; z-index: 1;
+      will-change: transform;
+    }
+    /* Zero backdrop-filter: crisp semi-transparent navy panels for 120 FPS on low-end WebViews */
+    .sci-panel {
+      background: linear-gradient(180deg, rgba(10, 24, 48, 0.92), rgba(4, 10, 24, 0.94));
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+    .hud-pill {
+      background: linear-gradient(180deg, rgba(8, 20, 40, 0.88), rgba(4, 10, 22, 0.9));
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 9999px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .lvl-badge {
+      clip-path: polygon(50% 0%, 100% 22%, 100% 72%, 50% 100%, 0% 72%, 0% 22%);
+      background: linear-gradient(180deg, #0ea5e9, #082f49);
+      border: 2px solid #7dd3fc;
+    }
+    .logo-galaxy {
+      font-family: 'Orbitron', sans-serif;
+      background: linear-gradient(180deg, #ffffff 0%, #bae6fd 35%, #38bdf8 68%, #0284c7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 #082f49);
+    }
+    .logo-attract {
+      font-family: 'Orbitron', sans-serif;
+      background: linear-gradient(180deg, #fef9c3 0%, #facc15 48%, #d97706 88%, #92400e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 #451a03);
+    }
+    .btn-play-outer {
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 50%, #b45309 100%);
+      clip-path: polygon(9% 0%, 91% 0%, 100% 50%, 91% 100%, 9% 100%, 0% 50%);
+      padding: 3px;
+      transition: transform 0.12s ease;
+    }
+    .btn-play-outer:active { transform: scale(0.96); }
+    .btn-play-inner {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 55%, #0c4a6e 100%);
+      clip-path: polygon(8.5% 0%, 91.5% 0%, 100% 50%, 91.5% 100%, 8.5% 100%, 0% 50%);
+    }
+    .nav-card {
+      background: linear-gradient(180deg, rgba(14, 38, 70, 0.92), rgba(6, 16, 34, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 12px;
+      transition: transform 0.1s ease, border-color 0.12s ease;
+    }
+    .nav-card:active { transform: scale(0.94); border-color: #7dd3fc; }
+    .scroll-thin::-webkit-scrollbar { width: 5px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.45); border-radius: 99px; }
+  </style>
+</head>
+<body>
+
+  <!-- Dedicated Hardware-Accelerated Main Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Compact FPS Counter Badge (Always accessible, zero GPU cost) -->
+  <button id="fpsBadge" onclick="toggleFps()" class="fixed top-2 right-2 z-40 px-2 py-0.5 rounded bg-slate-950/85 border border-cyan-500/40 font-orbitron text-[10px] font-bold text-emerald-300 tracking-wider">
+    120 FPS
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- SLEEK HANGAR / MAIN MENU INTERFACE                                    -->
+  <!-- ===================================================================== -->
+  <div id="menuUI" class="fixed inset-0 z-20 flex flex-col justify-between pointer-events-none">
+
+    <!-- Top Status Bar -->
+    <div class="pointer-events-auto sci-panel px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 pr-20">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="lvl-badge w-9 h-10 flex flex-col items-center justify-center shrink-0">
+          <span class="text-[7px] font-orbitron font-bold text-cyan-200 leading-none">LVL</span>
+          <span id="uiLevel" class="font-orbitron text-xs font-black text-white leading-tight">1</span>
+        </div>
+        <div class="flex flex-col w-20 sm:w-28">
+          <span id="uiLevelLabel" class="font-orbitron text-[10px] font-bold text-cyan-100 leading-tight">LEVEL 1</span>
+          <div class="h-1.5 w-full rounded bg-slate-900 border border-cyan-500/40 overflow-hidden mt-0.5">
+            <div id="uiXpBar" class="h-full bg-gradient-to-r from-cyan-400 to-sky-200" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-1 bg-slate-900/90 border border-amber-400/50 rounded-full px-2 py-0.5">
+          <span class="w-4 h-4 rounded-full bg-amber-400 flex items-center justify-center text-[10px] font-black text-slate-950">$</span>
+          <span id="uiCoins" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-200">0</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-1 bg-slate-900/90 border border-cyan-400/50 rounded-full px-2 py-0.5">
+          <span class="text-[10px] font-orbitron text-cyan-300 font-bold">BEST</span>
+          <span id="uiBest" class="font-orbitron text-xs font-bold text-white">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Title -->
+    <div class="flex flex-col items-center text-center pt-2 px-2">
+      <h1 class="logo-galaxy text-3xl sm:text-5xl font-black tracking-wider leading-none">GALAXY</h1>
+      <h2 class="logo-attract text-3xl sm:text-5xl font-black tracking-widest leading-none -mt-1">ATTRACT</h2>
+      <div class="mt-1.5 px-3 py-0.5 rounded-full bg-slate-950/85 border border-cyan-400/55">
+        <span class="font-orbitron text-[10px] sm:text-xs font-bold tracking-[0.18em] text-amber-200">
+          by M. Hassnain Akhtar
+        </span>
+      </div>
+    </div>
+
+    <!-- Live Animated Ship Showcase Spacer -->
+    <div class="flex-1 flex items-end justify-center pb-2">
+      <div class="px-3 py-0.5 rounded-full bg-slate-950/80 border border-cyan-500/40 text-[10px] font-orbitron text-cyan-200 tracking-wider">
+        SHIP: <span id="uiActiveSkinName" class="text-amber-300 font-bold">INTERCEPTOR MK-I</span>
+      </div>
+    </div>
+
+    <!-- PLAY Button + Bottom Dock (Upgrade, Ships, BG/Stage, Quality, Sound) -->
+    <div class="pointer-events-auto flex flex-col items-center gap-2.5 pb-3 px-2">
+      <button id="btnPlayMain" class="btn-play-outer w-56 sm:w-68 cursor-pointer">
+        <div class="btn-play-inner py-2.5 sm:py-3 flex items-center justify-center gap-2">
+          <span class="font-orbitron text-xl sm:text-2xl font-black tracking-[0.18em] text-amber-200">PLAY</span>
+          <span class="text-amber-300 text-xl font-black leading-none">»</span>
+        </div>
+      </button>
+
+      <div class="w-full max-w-xl grid grid-cols-5 gap-1.5 sm:gap-2">
+        <button onclick="openModal('upgrade')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">🔧</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">UPGRADE</span>
+        </button>
+        <button onclick="openModal('ships')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">🚀</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">SHIPS</span>
+        </button>
+        <button onclick="openModal('stages')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">🌌</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">BG/STAGE</span>
+        </button>
+        <button onclick="openModal('quality')" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg sm:text-xl leading-none">⚡</span>
+          <span id="uiQualityLabel" class="font-orbitron text-[8px] sm:text-[10px] font-bold text-emerald-300">BALANCED</span>
+        </button>
+        <button onclick="toggleMute()" class="nav-card py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+          <span id="uiMuteIcon" class="text-lg sm:text-xl leading-none">🔊</span>
+          <span class="font-orbitron text-[8px] sm:text-[10px] font-bold text-cyan-100">SOUND</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MINIMAL TRANSLUCENT IN-GAME HUD PILL (Fades in when shooting starts)  -->
+  <!-- ===================================================================== -->
+  <div id="gameHud" class="pointer-events-none fixed inset-x-0 top-2 z-20 hidden flex-col items-center gap-1.5 px-2">
+    <div id="hudPill" class="hud-pill px-3.5 py-1.5 flex items-center gap-3 sm:gap-4 opacity-0 -translate-y-2">
+      <div class="flex flex-col items-center leading-none">
+        <span class="text-[8px] font-orbitron text-cyan-300 font-bold">SCORE</span>
+        <span id="hudScore" class="font-orbitron text-xs sm:text-sm font-black text-white">0</span>
+      </div>
+      <div class="flex flex-col items-center w-16 sm:w-24 leading-none">
+        <div class="w-full flex justify-between text-[8px] font-orbitron font-bold">
+          <span class="text-sky-300">XP</span>
+          <span id="hudLvl" class="text-amber-300">LVL 1</span>
+        </div>
+        <div class="w-full h-1.5 mt-0.5 rounded bg-slate-900 border border-cyan-500/40 overflow-hidden">
+          <div id="hudXpBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-300" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="flex flex-col items-center leading-none">
+        <span class="text-[8px] font-orbitron text-amber-300 font-bold">COINS</span>
+        <span id="hudCoins" class="font-orbitron text-xs sm:text-sm font-black text-amber-200">0</span>
+      </div>
+      <div class="flex flex-col items-center leading-none border-l border-cyan-500/30 pl-2.5">
+        <span class="text-[8px] font-orbitron text-emerald-300 font-bold">HP</span>
+        <span id="hudHp" class="font-orbitron text-xs sm:text-sm font-black text-emerald-200">100</span>
+      </div>
+    </div>
+
+    <!-- Minimal Boss Bar (only when boss active) -->
+    <div id="bossBarWrap" class="hidden w-56 sm:w-72 rounded-full bg-slate-950/90 border border-red-500/70 px-3 py-1">
+      <div class="flex justify-between text-[9px] font-orbitron font-bold text-red-200">
+        <span id="bossNameText">BOSS</span>
+        <span id="bossHpText">100%</span>
+      </div>
+      <div class="h-1.5 w-full rounded bg-slate-900 overflow-hidden mt-0.5">
+        <div id="bossHpFill" class="h-full bg-gradient-to-r from-red-600 to-amber-400" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal In-Game Back/Auto-Fire Buttons -->
+  <div id="gameControls" class="hidden fixed bottom-2.5 inset-x-2.5 z-20 flex justify-between pointer-events-none">
+    <button onclick="exitToHangar()" class="pointer-events-auto sci-panel rounded-lg px-3 py-1.5 font-orbitron text-[10px] font-bold text-cyan-200">
+      ← HANGAR
+    </button>
+    <button id="btnAutoFire" onclick="toggleAutoFire()" class="pointer-events-auto sci-panel rounded-lg px-3 py-1.5 font-orbitron text-[10px] font-bold text-emerald-300">
+      AUTO: ON
+    </button>
+  </div>
+
+  <!-- Modal System -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-slate-950/80">
+    <div class="sci-panel w-full max-w-md max-h-[82vh] rounded-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-2.5 border-b border-cyan-500/30 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-orbitron text-sm font-black text-cyan-200">MENU</h3>
+        <button onclick="closeModal()" class="w-7 h-7 rounded-lg bg-slate-800 border border-cyan-500/40 text-cyan-200 font-black">✕</button>
+      </div>
+      <div id="modalBody" class="p-3.5 overflow-y-auto scroll-thin space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Overlay -->
+  <div id="endOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80">
+    <div class="sci-panel w-full max-w-xs rounded-2xl p-5 text-center space-y-3">
+      <h3 id="endTitle" class="font-orbitron text-xl font-black text-amber-300">STAGE CLEAR</h3>
+      <div class="grid grid-cols-2 gap-2 text-xs font-orbitron">
+        <div class="bg-slate-900/90 border border-cyan-500/30 rounded-lg p-2">
+          <div class="text-[9px] text-slate-400">SCORE</div>
+          <div id="endScore" class="text-sm font-black text-white">0</div>
+        </div>
+        <div class="bg-slate-900/90 border border-amber-500/30 rounded-lg p-2">
+          <div class="text-[9px] text-slate-400">COINS</div>
+          <div id="endCoins" class="text-sm font-black text-amber-300">+0</div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="exitToHangar()" class="flex-1 py-2 rounded-lg bg-slate-800 border border-cyan-500/40 font-orbitron text-xs font-bold text-cyan-200">HANGAR</button>
+        <button onclick="startGame()" class="flex-1 py-2 rounded-lg bg-amber-400 font-orbitron text-xs font-black text-slate-950">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. PRESETS, SKINS & STAGES
+  // =========================================================================
+  const QUALITY_PRESETS = {
+    Low:      { dpr: 1.0,  stars: 42,  particles: 6,  glowSprite: false, nebula: true,  label: 'LOW' },
+    Balanced: { dpr: 1.0,  stars: 72,  particles: 10, glowSprite: true,  nebula: true,  label: 'BALANCED' },
+    High:     { dpr: 1.25, stars: 110, particles: 14, glowSprite: true,  nebula: true,  label: 'HIGH' },
+    Ultra:    { dpr: 1.5,  stars: 150, particles: 18, glowSprite: true,  nebula: true,  label: 'ULTRA' }
+  };
+
+  const SKINS = [
+    { id: 'interceptor', name: 'Interceptor Mk-I', cost: 0,    hull: '#e2e8f0', wing: '#0284c7', trim: '#fbbf24', cockpit: '#38bdf8', thruster: '#38bdf8', beam: '#38bdf8' },
+    { id: 'crimson',     name: 'Crimson Viper',    cost: 450,  hull: '#f87171', wing: '#991b1b', trim: '#fde047', cockpit: '#fef08a', thruster: '#f97316', beam: '#fb7185' },
+    { id: 'solar',       name: 'Solar Phoenix',    cost: 900,  hull: '#fef3c7', wing: '#ea580c', trim: '#facc15', cockpit: '#ffffff', thruster: '#fbbf24', beam: '#fb923c' },
+    { id: 'phantom',     name: 'Phantom Stealth',  cost: 1500, hull: '#475569', wing: '#0f172a', trim: '#10b981', cockpit: '#34d399', thruster: '#10b981', beam: '#34d399' },
+    { id: 'nova',        name: 'Neon Nova',        cost: 2200, hull: '#ddd6fe', wing: '#6d28d9', trim: '#22d3ee', cockpit: '#f0abfc', thruster: '#a855f7', beam: '#22d3ee' }
+  ];
+
+  const STAGES = [
+    { id: 0, name: 'Deep Nebula',       boss: 'IRON SENTINEL',    goal: 18, bossHp: 460,  reward: 250, top: '#050312', bot: '#120829', n1: 'rgba(147,51,234,0.28)', n2: 'rgba(56,189,248,0.20)', planet: '#7c3aed', grid: false },
+    { id: 1, name: 'Emerald Galaxy',    boss: 'FROST REAVER',     goal: 24, bossHp: 680,  reward: 400, top: '#031114', bot: '#052226', n1: 'rgba(16,185,129,0.26)', n2: 'rgba(45,212,191,0.18)', planet: '#10b981', grid: false },
+    { id: 2, name: 'Crimson Supernova', boss: 'DEVASTATOR MK-IV', goal: 28, bossHp: 920,  reward: 600, top: '#140407', bot: '#26090d', n1: 'rgba(239,68,68,0.28)',  n2: 'rgba(245,158,11,0.20)', planet: '#ef4444', grid: false },
+    { id: 3, name: 'Cyber Void',        boss: 'OMEGA SOVEREIGN',  goal: 34, bossHp: 1200, reward: 900, top: '#04071a', bot: '#0b1130', n1: 'rgba(56,189,248,0.22)', n2: 'rgba(99,102,241,0.24)', planet: '#38bdf8', grid: true }
+  ];
+
+  // =========================================================================
+  // 2. SAVE PERSISTENCE
+  // =========================================================================
+  const SAVE_KEY = 'galaxy_attract_120fps_v1';
+  const defaultSave = {
+    level: 1, xp: 0, coins: 350, bestScore: 0,
+    unlockedSkins: ['interceptor'], activeSkin: 'interceptor',
+    activeStage: 0, quality: 'Balanced',
+    muted: false, autoFire: true, showFps: true,
+    upgrades: { power: 1, fireRate: 1, speed: 1, hp: 1 }
+  };
+  let save = { ...defaultSave };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      save = { ...defaultSave, ...p, upgrades: { ...defaultSave.upgrades, ...(p.upgrades || {}) } };
+    }
+  } catch (e) {}
+  const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+
+  const getQuality = () => QUALITY_PRESETS[save.quality] || QUALITY_PRESETS.Balanced;
+  const getSkin = () => SKINS.find(s => s.id === save.activeSkin) || SKINS[0];
+  const getStage = () => STAGES[save.activeStage] || STAGES[0];
+
+  // =========================================================================
+  // 3. PROCEDURAL WEB AUDIO (Zero external assets)
+  // =========================================================================
+  class SoundFX {
+    constructor() { this.ctx = null; }
+    ensure() {
+      if (save.muted) return false;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return !!this.ctx;
+    }
+    tone(f1, f2, d, type, v) {
+      if (!this.ensure()) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d);
+    }
+    laser()   { this.tone(920, 260, 0.06, 'sawtooth', 0.025); }
+    hit()     { this.tone(240, 120, 0.04, 'square', 0.02); }
+    explode() { this.tone(150, 32, 0.22, 'sawtooth', 0.08); }
+    coin()    { this.tone(880, 1320, 0.08, 'sine', 0.05); }
+    levelUp() { this.tone(440, 880, 0.14, 'triangle', 0.07); setTimeout(() => this.tone(660, 1320, 0.18, 'triangle', 0.07), 90); }
+    click()   { this.tone(680, 920, 0.04, 'triangle', 0.04); }
+  }
+  const sfx = new SoundFX();
+
+  // =========================================================================
+  // 4. CANVAS SETUP & OFFSCREEN CACHES (ZERO ctx.shadowBlur!)
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+
+  // Cached background canvas (re-rendered ONLY on resize or stage change)
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d', { alpha: false });
+
+  // Pre-baked radial glow sprites (replaces expensive shadowBlur)
+  function createGlowSprite(color, size) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const gctx = c.getContext('2d');
+    const r = size / 2;
+    const grad = gctx.createRadialGradient(r, r, 1, r, r, r);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    gctx.fillStyle = grad;
+    gctx.fil
